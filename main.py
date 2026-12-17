@@ -4,6 +4,9 @@ Deterministic: the recipe is a fixed constant, validated before writing.
 """
 
 import os
+import re
+
+__all__ = ["TEXT", "NOTES", "validate", "main"]
 
 TEXT = """Kitchen Perfumery: Inspired-by Libre (original blend, not the proprietary formula)
 One small 30g bottle. Use fragrance oils; weigh each on a kitchen scale.
@@ -31,13 +34,19 @@ NOTES = [
 ]
 
 
-def validate(text):
-    """Enforce the gate: 1-800 chars, all ten notes, and a patch-test note."""
+def validate(text: str) -> str:
+    """Enforce the gate: 1-800 chars, all ten notes with gram amounts,
+    an explicit patch-test note, and no tab characters."""
     assert 1 <= len(text) <= 800, f"length {len(text)} outside 1-800"
+    assert "\t" not in text, "tab character not allowed"
     lowered = text.lower()
     for note in NOTES:
         assert note in lowered, f"missing note: {note}"
-    assert "patch" in lowered, "missing patch-test note"
+        # Each named note must carry a weighed amount, e.g. "lavender 1.2g".
+        assert re.search(rf"{re.escape(note)}\s+\d+(?:\.\d+)?g\b", lowered), (
+            f"missing gram amount for note: {note}"
+        )
+    assert "patch test" in lowered, "missing patch-test note"
     return text
 
 
